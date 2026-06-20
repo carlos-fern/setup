@@ -1,0 +1,10 @@
+# swaywsr configuration
+
+[general]
+separator = " | "
+ignore-char = "."
+default-icon = "?"
+
+[options]
+remove-duplicates = true
+no-names = false

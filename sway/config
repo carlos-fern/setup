@@ -8,3 +8,6 @@ set $menu rofi -show drun -show-icons
 # Replace the default Mod+Space focus toggle with the rofi launcher.
 unbindsym $mod+space
 bindsym $mod+space exec $menu
+
+# Start swaywsr if installed, and restart it on config reload.
+exec_always sh -c 'if [ -x "$HOME/.local/bin/swaywsr" ]; then pkill -x swaywsr >/dev/null 2>&1 || true; "$HOME/.local/bin/swaywsr" --config "$HOME/.config/swaywsr/config.toml"; fi'

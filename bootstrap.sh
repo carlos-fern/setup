@@ -12,6 +12,8 @@ RUN_REMOTE=0
 DRY_RUN=0
 SWAY_CONFIG_SOURCE="$ROOT_DIR/sway/config"
 SWAY_CONFIG_TARGET="$HOME/.config/sway/config"
+SWAYWSR_CONFIG_SOURCE="$ROOT_DIR/swaywsr/config.toml"
+SWAYWSR_CONFIG_TARGET="$HOME/.config/swaywsr/config.toml"
 
 usage() {
   cat <<'EOF'
@@ -153,6 +155,33 @@ install_sway_config() {
   fi
 }
 
+install_swaywsr() {
+  log "Installing swaywsr"
+  if ! command -v cargo >/dev/null 2>&1; then
+    log "Skipping swaywsr install; cargo is not available"
+    return 0
+  fi
+
+  run cargo install --locked --git https://github.com/pedroscaff/swaywsr swaywsr --root "$HOME/.local"
+}
+
+install_swaywsr_config() {
+  if [[ ! -f "$SWAYWSR_CONFIG_SOURCE" ]]; then
+    log "No swaywsr config found at $SWAYWSR_CONFIG_SOURCE"
+    return 0
+  fi
+
+  log "Linking swaywsr config"
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    printf '+ mkdir -p %q\n' "$HOME/.config/swaywsr"
+    printf '+ ln -sfn %q %q\n' "$SWAYWSR_CONFIG_SOURCE" "$SWAYWSR_CONFIG_TARGET"
+    return 0
+  fi
+
+  run mkdir -p "$HOME/.config/swaywsr"
+  run ln -sfn "$SWAYWSR_CONFIG_SOURCE" "$SWAYWSR_CONFIG_TARGET"
+}
+
 install_remote_packages() {
   if [[ "$RUN_REMOTE" -ne 1 ]]; then
     log "Skipping remote installers"
@@ -193,6 +222,8 @@ main() {
 
   install_apt_packages
   install_debs
+  install_swaywsr
+  install_swaywsr_config
   install_sway_config
   install_remote_packages
   log "Bootstrap complete"

@@ -8,6 +8,7 @@ This folder keeps the setup script and package lists for the software you alread
 - `packages/apt.txt`: apt packages to install
 - `packages/debs.txt`: `.deb` installers to download and install
 - `sway/config`: source file for the symlinked sway config at `~/.config/sway/config`
+- `swaywsr/config.toml`: source file for the symlinked swaywsr config at `~/.config/swaywsr/config.toml`
 - `packages/remote.sh`: optional remote installers such as Brave
 
 ## Usage
@@ -31,6 +32,7 @@ bash bootstrap.sh --with-remote
 ```
 
 The bootstrap also symlinks [sway/config](/home/carlos/setup/sway/config) into `~/.config/sway/config`.
+It installs `swaywsr` from `https://github.com/pedroscaff/swaywsr` using cargo and symlinks [swaywsr/config.toml](/home/carlos/setup/swaywsr/config.toml) into `~/.config/swaywsr/config.toml`.
 If bootstrap runs inside a sway session, it also reloads sway so the new config is picked up immediately.
 
 ## Expanding It

@@ -8,3 +8,5 @@ vim
 htop
 arandr
 curl
+cargo
+rustc
