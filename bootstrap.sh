@@ -14,6 +14,12 @@ SWAY_CONFIG_SOURCE="$ROOT_DIR/sway/config"
 SWAY_CONFIG_TARGET="$HOME/.config/sway/config"
 SWAYWSR_CONFIG_SOURCE="$ROOT_DIR/swaywsr/config.toml"
 SWAYWSR_CONFIG_TARGET="$HOME/.config/swaywsr/config.toml"
+WINDOWS_REPO_URL="https://github.com/RadioNoiseE/windows"
+WINDOWS_SRC_DIR="${WINDOWS_SRC_DIR:-$ROOT_DIR/.cache/src/windows}"
+WINDOWS_FOCUS_HELPER_SOURCE="$ROOT_DIR/scripts/windows-focus.sh"
+WINDOWS_FOCUS_HELPER_TARGET="$HOME/.local/bin/windows-focus"
+WINDOWS_FOCUS_NATIVE_HELPER_SOURCE="$ROOT_DIR/scripts/windows-focus-native.sh"
+WINDOWS_FOCUS_NATIVE_HELPER_TARGET="$HOME/.local/bin/windows-focus-native"
 
 usage() {
   cat <<'EOF'
@@ -182,6 +188,60 @@ install_swaywsr_config() {
   run ln -sfn "$SWAYWSR_CONFIG_SOURCE" "$SWAYWSR_CONFIG_TARGET"
 }
 
+install_windows_tool() {
+  log "Installing windows"
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    printf '+ mkdir -p %q\n' "$(dirname "$WINDOWS_SRC_DIR")"
+    printf '+ if [ -d %q/.git ]; then git -C %q pull --ff-only; else rm -rf %q && git clone %q %q; fi\n' "$WINDOWS_SRC_DIR" "$WINDOWS_SRC_DIR" "$WINDOWS_SRC_DIR" "$WINDOWS_REPO_URL" "$WINDOWS_SRC_DIR"
+    printf '+ make -C %q\n' "$WINDOWS_SRC_DIR"
+    printf '+ install -Dm755 %q %q\n' "$WINDOWS_SRC_DIR/windows" "$HOME/.local/bin/windows"
+    return 0
+  fi
+
+  if ! command -v git >/dev/null 2>&1; then
+    log "Skipping windows install; git is not available"
+    return 0
+  fi
+
+  if ! command -v make >/dev/null 2>&1; then
+    log "Skipping windows install; make is not available"
+    return 0
+  fi
+
+  run mkdir -p "$(dirname "$WINDOWS_SRC_DIR")"
+  if [[ -d "$WINDOWS_SRC_DIR/.git" ]]; then
+    run git -C "$WINDOWS_SRC_DIR" pull --ff-only
+  else
+    run rm -rf "$WINDOWS_SRC_DIR"
+    run git clone "$WINDOWS_REPO_URL" "$WINDOWS_SRC_DIR"
+  fi
+
+  run make -C "$WINDOWS_SRC_DIR"
+  run install -Dm755 "$WINDOWS_SRC_DIR/windows" "$HOME/.local/bin/windows"
+}
+
+install_windows_helper() {
+  if [[ ! -f "$WINDOWS_FOCUS_HELPER_SOURCE" ]]; then
+    log "No windows helper script found at $WINDOWS_FOCUS_HELPER_SOURCE"
+    return 0
+  fi
+
+  if [[ ! -f "$WINDOWS_FOCUS_NATIVE_HELPER_SOURCE" ]]; then
+    log "No windows native helper script found at $WINDOWS_FOCUS_NATIVE_HELPER_SOURCE"
+    return 0
+  fi
+
+  log "Installing windows helper"
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    printf '+ install -Dm755 %q %q\n' "$WINDOWS_FOCUS_HELPER_SOURCE" "$WINDOWS_FOCUS_HELPER_TARGET"
+    printf '+ install -Dm755 %q %q\n' "$WINDOWS_FOCUS_NATIVE_HELPER_SOURCE" "$WINDOWS_FOCUS_NATIVE_HELPER_TARGET"
+    return 0
+  fi
+
+  run install -Dm755 "$WINDOWS_FOCUS_HELPER_SOURCE" "$WINDOWS_FOCUS_HELPER_TARGET"
+  run install -Dm755 "$WINDOWS_FOCUS_NATIVE_HELPER_SOURCE" "$WINDOWS_FOCUS_NATIVE_HELPER_TARGET"
+}
+
 install_remote_packages() {
   if [[ "$RUN_REMOTE" -ne 1 ]]; then
     log "Skipping remote installers"
@@ -224,6 +284,8 @@ main() {
   install_debs
   install_swaywsr
   install_swaywsr_config
+  install_windows_tool
+  install_windows_helper
   install_sway_config
   install_remote_packages
   log "Bootstrap complete"

@@ -11,3 +11,9 @@ bindsym $mod+space exec $menu
 
 # Start swaywsr if installed, and restart it on config reload.
 exec_always sh -c 'if [ -x "$HOME/.local/bin/swaywsr" ]; then pkill -x swaywsr >/dev/null 2>&1 || true; "$HOME/.local/bin/swaywsr" --config "$HOME/.config/swaywsr/config.toml"; fi'
+
+# Show window overview and focus the selected window.
+bindsym $mod+Tab exec "$HOME/.local/bin/windows-focus"
+
+# Native windows protocol mode (requires newer sway protocol support).
+bindsym $mod+Shift+Tab exec "$HOME/.local/bin/windows-focus-native"

@@ -10,3 +10,12 @@ arandr
 curl
 cargo
 rustc
+git
+make
+gcc
+pkg-config
+libcairo2-dev
+libxkbcommon-dev
+libwayland-dev
+wayland-protocols
+jq
