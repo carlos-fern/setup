@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PACKAGES_DIR="$ROOT_DIR/packages"
+APT_LIST="$PACKAGES_DIR/apt.txt"
+DEB_LIST="$PACKAGES_DIR/debs.txt"
+REMOTE_LIST="$PACKAGES_DIR/remote.sh"
+DEB_CACHE_DIR="${DEB_CACHE_DIR:-$ROOT_DIR/.cache/debs}"
+RUN_REMOTE=0
+DRY_RUN=0
+
+usage() {
+  cat <<'EOF'
+Usage: bootstrap.sh [--dry-run] [--with-remote]
+
+Options:
+  --dry-run       Print what would be installed without changing the system.
+  --with-remote   Run optional remote installers listed in packages/remote.sh.
+  -h, --help      Show this help text.
+EOF
+}
+
+log() {
+  printf '%s\n' "$*" >&2
+}
+
+run() {
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    printf '+ '
+    printf '%q ' "$@"
+    printf '\n'
+    return 0
+  fi
+
+  "$@"
+}
+
+read_list() {
+  local list_file="$1"
+  if [[ ! -f "$list_file" ]]; then
+    return 0
+  fi
+
+  grep -vE '^[[:space:]]*($|#)' "$list_file"
+}
+
+download_deb() {
+  local package_name="$1"
+  local package_url="$2"
+  local package_path="$DEB_CACHE_DIR/$package_name"
+
+  if [[ -f "$package_path" ]]; then
+    if dpkg-deb --info "$package_path" >/dev/null 2>&1; then
+      log "Using cached package: $package_name"
+      printf '%s\n' "$package_path"
+      return 0
+    fi
+
+    log "Removing invalid cached package: $package_name"
+    run rm -f "$package_path"
+  fi
+
+  log "Downloading $package_name"
+  run mkdir -p "$DEB_CACHE_DIR"
+  run curl -fL --retry 3 --retry-delay 2 -o "$package_path" "$package_url"
+  if ! dpkg-deb --info "$package_path" >/dev/null 2>&1; then
+    log "Downloaded file is not a valid Debian archive: $package_name"
+    run rm -f "$package_path"
+    return 1
+  fi
+  printf '%s\n' "$package_path"
+}
+
+install_apt_packages() {
+  mapfile -t apt_packages < <(read_list "$APT_LIST")
+
+  if [[ "${#apt_packages[@]}" -eq 0 ]]; then
+    log "No apt packages listed in $APT_LIST"
+    return 0
+  fi
+
+  log "Installing apt packages"
+  run sudo apt update
+  run sudo apt install -y "${apt_packages[@]}"
+}
+
+install_debs() {
+  mapfile -t deb_specs < <(read_list "$DEB_LIST")
+
+  if [[ "${#deb_specs[@]}" -eq 0 ]]; then
+    log "No .deb packages listed in $DEB_LIST"
+    return 0
+  fi
+
+  log "Downloading and installing .deb packages"
+  for spec in "${deb_specs[@]}"; do
+    local package_name
+    local package_url
+
+    if [[ "$spec" == *"|"* ]]; then
+      package_name="${spec%%|*}"
+      package_url="${spec#*|}"
+    else
+      package_url="$spec"
+      package_name="$(basename "${spec%%\?*}")"
+    fi
+
+    if [[ -z "$package_name" || -z "$package_url" ]]; then
+      log "Skipping invalid deb spec: $spec"
+      continue
+    fi
+
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+      printf '+ mkdir -p %q\n' "$DEB_CACHE_DIR"
+      printf '+ curl -fL --retry 3 --retry-delay 2 -o %q %q\n' "$DEB_CACHE_DIR/$package_name" "$package_url"
+      printf '+ sudo apt install -y %q\n' "$DEB_CACHE_DIR/$package_name"
+      continue
+    fi
+
+    package_path="$(download_deb "$package_name" "$package_url")"
+    run sudo apt install -y "$package_path"
+  done
+}
+
+install_remote_packages() {
+  if [[ "$RUN_REMOTE" -ne 1 ]]; then
+    log "Skipping remote installers"
+    return 0
+  fi
+
+  if [[ ! -f "$REMOTE_LIST" ]]; then
+    log "No remote installer file found at $REMOTE_LIST"
+    return 0
+  fi
+
+  log "Running remote installers"
+  # shellcheck disable=SC1090
+  source "$REMOTE_LIST"
+}
+
+main() {
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --dry-run)
+        DRY_RUN=1
+        ;;
+      --with-remote)
+        RUN_REMOTE=1
+        ;;
+      -h|--help)
+        usage
+        return 0
+        ;;
+      *)
+        printf 'Unknown argument: %s\n' "$1" >&2
+        usage >&2
+        return 1
+        ;;
+    esac
+    shift
+  done
+
+  install_apt_packages
+  install_debs
+  install_remote_packages
+  log "Bootstrap complete"
+}
+
+main "$@"

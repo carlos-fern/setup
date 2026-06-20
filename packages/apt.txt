@@ -1,0 +1,10 @@
+# Core desktop and utility packages from shell history
+sway
+swaybg
+swayidle
+waybar
+rofi
+vim
+htop
+arandr
+curl

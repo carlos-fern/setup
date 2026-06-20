@@ -1,0 +1,4 @@
+# Format: filename|url
+google-chrome-stable_current_amd64.deb|https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+code_latest_amd64.deb|https://update.code.visualstudio.com/latest/linux-deb-x64/stable
+gitkraken-amd64.deb|https://release.gitkraken.dev/gkd/production/normal/linux/x64/12.2.1/3FDgpnFmI45JFDOYw3MnmrSYB37/gitkraken-amd64.deb
