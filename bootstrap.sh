@@ -10,6 +10,8 @@ REMOTE_LIST="$PACKAGES_DIR/remote.sh"
 DEB_CACHE_DIR="${DEB_CACHE_DIR:-$ROOT_DIR/.cache/debs}"
 RUN_REMOTE=0
 DRY_RUN=0
+SWAY_CONFIG_SOURCE="$ROOT_DIR/sway/config"
+SWAY_CONFIG_TARGET="$HOME/.config/sway/config"
 
 usage() {
   cat <<'EOF'
@@ -124,6 +126,33 @@ install_debs() {
   done
 }
 
+install_sway_config() {
+  if [[ ! -f "$SWAY_CONFIG_SOURCE" ]]; then
+    log "No sway config found at $SWAY_CONFIG_SOURCE"
+    return 0
+  fi
+
+  log "Linking sway config"
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    printf '+ mkdir -p %q\n' "$HOME/.config/sway"
+    printf '+ ln -sfn %q %q\n' "$SWAY_CONFIG_SOURCE" "$SWAY_CONFIG_TARGET"
+    if [[ -n "${SWAYSOCK:-}" ]] && command -v swaymsg >/dev/null 2>&1; then
+      printf '+ swaymsg reload\n'
+    fi
+    return 0
+  fi
+
+  run mkdir -p "$HOME/.config/sway"
+  run ln -sfn "$SWAY_CONFIG_SOURCE" "$SWAY_CONFIG_TARGET"
+
+  if [[ -n "${SWAYSOCK:-}" ]] && command -v swaymsg >/dev/null 2>&1; then
+    log "Reloading sway"
+    run swaymsg reload
+  else
+    log "Skipping sway reload; not running inside sway"
+  fi
+}
+
 install_remote_packages() {
   if [[ "$RUN_REMOTE" -ne 1 ]]; then
     log "Skipping remote installers"
@@ -164,6 +193,7 @@ main() {
 
   install_apt_packages
   install_debs
+  install_sway_config
   install_remote_packages
   log "Bootstrap complete"
 }

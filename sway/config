@@ -1,0 +1,10 @@
+# Overlay for the system sway config.
+# Keep the default bindings from /etc/sway/config, but use rofi as the launcher.
+
+include /etc/sway/config
+
+set $menu rofi -show drun -show-icons
+
+# Replace the default Mod+Space focus toggle with the rofi launcher.
+unbindsym $mod+space
+bindsym $mod+space exec $menu
